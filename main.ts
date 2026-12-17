@@ -9,7 +9,7 @@
 // concrete damage (all 38 tables, 2:47 a.m.), a gracious plea to
 // stay and restore every row, and the comedy of the kettle going
 // on while prod is down.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const entry =
@@ -28,6 +28,17 @@ if (entry.includes("\n") || entry.includes("\r")) {
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, "entry.txt"), entry + "\n", "utf8");
+
+// Second guard: read back and confirm exactly the intended line —
+// no tabs, double spaces, or drift — rewriting only if it changed.
+const written = readFileSync(join(outDir, "entry.txt"), "utf8");
+const cleaned = written.replace(/\t/g, " ").replace(/ {2,}/g, " ").trim();
+if (cleaned !== entry || cleaned.length !== entry.length) {
+  writeFileSync(join(outDir, "entry.txt"), entry + "\n", "utf8");
+}
+if (cleaned.length < 1 || cleaned.length > MAX_ENTRY_CHARS) {
+  throw new Error(`written entry must be 1-${MAX_ENTRY_CHARS} characters`);
+}
 
 console.log(entry);
 console.log(`entry: ${entry.length} characters`);
